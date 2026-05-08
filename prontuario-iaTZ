@@ -1,0 +1,58 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import numpy as np
+from datetime import datetime, timedelta
+
+# Configuração da página
+st.set_page_config(page_title="Ever-On Health Dashboard", page_icon="🧠", layout="wide")
+
+st.title("🧠 Prontuário Psiquiátrico Inteligente - Ever-On Health")
+
+# --- GERAÇÃO DE DADOS SIMULADOS (Enquanto não conectamos sua planilha real) ---
+np.random.seed(42)
+n_days = 60
+dates = pd.date_range(start=datetime.now() - timedelta(days=n_days), periods=n_days, freq='D')
+risco = 5 + np.cumsum(np.random.normal(0, 0.3, n_days)) + np.sin(np.arange(n_days)/10)*2
+risco = np.clip(risco, 0, 10)
+sono = 7 + np.cumsum(np.random.normal(0, 0.2, n_days)) - np.sin(np.arange(n_days)/10)*1.5
+sono = np.clip(sono, 2, 12)
+hrv = 50 + np.random.normal(0, 15, n_days)
+hrv = np.clip(hrv, 20, 100)
+
+df = pd.DataFrame({'Data': dates, 'Risco': risco, 'Sono (h)': sono, 'HRV (ms)': hrv})
+
+# Valores Atuais
+current_risco = df['Risco'].iloc[-1]
+current_hrv = df['HRV (ms)'].iloc[-1]
+recent_risco_increase = df['Risco'].iloc[-1] - df['Risco'].iloc[-7]
+
+# --- SIDEBAR: ALERTAS INTELIGENTES ---
+st.sidebar.header("🚨 Alertas de Urgência")
+if current_risco > 8:
+    st.sidebar.error("🔴 **Risco Suicida Alto**")
+if recent_risco_increase > 1.5:
+    st.sidebar.warning("🟠 **Sinal de Recaída**")
+st.sidebar.info("Monitoramento via Wearables Ativo")
+
+# --- DASHBOARD PRINCIPAL ---
+st.header("📊 Métricas de Engenharia Clínica")
+col1, col2, col3 = st.columns(3)
+col1.metric("Score de Risco", f"{current_risco:.1f}/10", delta=f"{recent_risco_increase:.1f}")
+col2.metric("HRV Médio", f"{current_hrv:.0f} ms")
+col3.metric("Eficiência Sono", f"{df['Sono (h)'].iloc[-1]:.1f}h")
+
+# Gráfico Longitudinal
+st.header("📈 Evolução: Risco vs Sono")
+fig = px.line(df, x='Data', y=['Risco', 'Sono (h)'], 
+              color_discrete_map={'Risco': 'red', 'Sono (h)': 'blue'})
+st.plotly_chart(fig, use_container_width=True)
+
+# Tabela de Consultas
+st.header("📝 Notas de Consulta (Skill #ProntuárioIA)")
+df_notas = pd.DataFrame({
+    'Data': ['2023-10-29', '2023-10-15'],
+    'Paciente': ['Matheus Kotovicz', 'João Silva'],
+    'Resumo': ['Quadro F41 estável. Investigar TDAH.', 'Melhora do humor, sono regular.']
+})
+st.table(df_notas)
